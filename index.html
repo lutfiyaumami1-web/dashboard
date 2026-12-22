@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ScafTrack — Stok & Inventaris Scaffolding</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div>
+        <div class="title-row">
+          <h1>ScafTrack</h1>
+          <span id="roleBadge" class="role-badge customer">Mode Pelanggan</span>
+        </div>
+        <p id="headerSubtitle" class="subtitle">Cek ketersediaan stok 9 komponen scaffolding secara langsung</p>
+      </div>
+      <div class="header-actions">
+        <button id="loginBtn" class="btn-primary" type="button">Login Admin</button>
+        <button id="resetBtn" class="btn-secondary admin-only hidden" type="button">Reset Data Awal</button>
+        <button id="openAddModalBtn" class="btn-primary admin-only hidden" type="button">+ Tambah Data</button>
+        <button id="logoutBtn" class="btn-danger-outline admin-only hidden" type="button">Logout</button>
+      </div>
+    </header>
+
+    <!-- Bagian KPI & Grafik: Khusus Admin -->
+    <section class="kpi-grid admin-only hidden">
+      <article class="card">
+        <span class="kpi-label">Total Unit</span>
+        <strong id="kpiTotal" class="kpi-value">0</strong>
+        <span id="kpiCount" class="kpi-badge neutral">0 jenis komponen</span>
+      </article>
+      <article class="card">
+        <span class="kpi-label">Sedang Disewa</span>
+        <strong id="kpiRented" class="kpi-value">0</strong>
+        <span id="kpiRentedPct" class="kpi-badge positive">0% terpakai</span>
+      </article>
+      <article class="card">
+        <span class="kpi-label">Tersedia di Gudang</span>
+        <strong id="kpiAvailable" class="kpi-value">0</strong>
+        <span class="kpi-badge info">Siap kirim</span>
+      </article>
+      <article class="card">
+        <span class="kpi-label">Dalam Perawatan</span>
+        <strong id="kpiMaintenance" class="kpi-value">0</strong>
+        <span class="kpi-badge warning">Pengecekan</span>
+      </article>
+    </section>
+
+    <section class="charts-grid admin-only hidden">
+      <article class="card">
+        <h2>Perbandingan Stok Komponen (Disewa vs Tersedia)</h2>
+        <div class="chart-box">
+          <canvas id="stockChart"></canvas>
+        </div>
+      </article>
+
+      <article class="card">
+        <h2>Distribusi Status Unit</h2>
+        <div class="chart-box">
+          <canvas id="statusChart"></canvas>
+        </div>
+      </article>
+    </section>
+
+    <!-- Tabel Stok (Tampil di Pelanggan & Admin, isi kolom menyesuaikan peran) -->
+    <section class="card table-card">
+      <div class="toolbar">
+        <div class="filter-tabs" id="filterTabs">
+          <button class="tab active" data-filter="all" type="button">Semua</button>
+          <button class="tab" data-filter="Tersedia" type="button">Tersedia</button>
+          <button class="tab" data-filter="Disewa" type="button">Disewa</button>
+          <button class="tab" data-filter="Perawatan" type="button">Perawatan</button>
+        </div>
+        <input
+          type="text"
+          id="searchInput"
+          class="search-input"
+          placeholder="Cari nama komponen..."
+        />
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Komponen</th>
+              <th class="admin-only hidden">Proyek / Lokasi</th>
+              <th>Status</th>
+              <th class="sortable admin-only hidden" data-sort="total">Total ↕</th>
+              <th class="sortable admin-only hidden" data-sort="rented">Disewa ↕</th>
+              <th class="sortable" data-sort="available">Stok Tersedia ↕</th>
+              <th class="admin-only hidden">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- Modal Login Admin -->
+  <div id="loginModalOverlay" class="modal-overlay hidden">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>Login Admin</h2>
+        <button id="closeLoginBtn" class="btn-close" type="button" aria-label="Tutup">&times;</button>
+      </div>
+      <form id="loginForm">
+        <div class="form-group">
+          <label for="loginUser">Username</label>
+          <input type="text" id="loginUser" required placeholder="Masukkan username" autocomplete="off" />
+        </div>
+        <div class="form-group">
+          <label for="loginPass">Password</label>
+          <input type="password" id="loginPass" required placeholder="Masukkan password" />
+        </div>
+        <p id="loginError" class="error-text hidden">Username atau password salah.</p>
+        <p class="hint-text">Demo: username <strong>admin</strong> | password <strong>admin123</strong></p>
+        <div class="modal-actions">
+          <button type="button" id="cancelLoginBtn" class="btn-secondary">Batal</button>
+          <button type="submit" class="btn-primary">Masuk</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Tambah / Edit Data (Admin) -->
+  <div id="modalOverlay" class="modal-overlay hidden">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="modalTitle">Tambah Data Komponen</h2>
+        <button id="closeModalBtn" class="btn-close" type="button" aria-label="Tutup">&times;</button>
+      </div>
+      <form id="itemForm">
+        <input type="hidden" id="editId" />
+
+        <div class="form-group">
+          <label for="inputName">Nama Komponen</label>
+          <input type="text" id="inputName" required placeholder="Contoh: Standard" />
+        </div>
+
+        <div class="form-group">
+          <label for="inputProject">Proyek / Lokasi</label>
+          <input type="text" id="inputProject" required placeholder="Contoh: Gudang Utama" />
+        </div>
+
+        <div class="form-group">
+          <label for="inputStatus">Status</label>
+          <select id="inputStatus">
+            <option value="Tersedia">Tersedia</option>
+            <option value="Disewa">Disewa</option>
+            <option value="Perawatan">Perawatan</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="inputTotal">Total Unit</label>
+          <input type="number" id="inputTotal" min="1" required value="50" />
+        </div>
+
+        <div class="form-group">
+          <label for="inputRented">Unit Disewa</label>
+          <input type="number" id="inputRented" min="0" required value="20" />
+        </div>
+
+        <div class="form-group">
+          <label for="inputMaintenance">Unit Perawatan</label>
+          <input type="number" id="inputMaintenance" min="0" required value="0" />
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" id="cancelModalBtn" class="btn-secondary">Batal</button>
+          <button type="submit" class="btn-primary">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
